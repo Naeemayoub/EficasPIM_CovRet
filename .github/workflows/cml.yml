@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     # container: docker://dvcorg/cml-py3:latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v2
       - name: Setup python 3.8
         uses: actions/setup-python@v1
         with:
