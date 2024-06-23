@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 from sklearn.cluster import KMeans
-
+from brick_type import color_segmentation
 class LegoBrickRecognizer:
     def __init__(self):
         # Load pre-trained model or define model parameters
