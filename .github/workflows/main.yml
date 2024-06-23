@@ -12,4 +12,4 @@ jobs:
           REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           pip install -r src/requirements.txt
-          python train.py
+          python model.py
