@@ -5,11 +5,11 @@ jobs:
     runs-on: ubuntu-latest
     container: docker://dvcorg/cml-py3:latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: iterative/setup-cml@v1
+      - uses: actions/checkout@v4
+      # - uses: iterative/setup-cml@v1
       - name: Train model
         env:
           REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           pip install -r src/requirements.txt
-          python model.py
+          python src/model.py
