@@ -5,11 +5,18 @@ jobs:
     runs-on: ubuntu-latest
     container: docker://dvcorg/cml-py3:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v2
       # - uses: iterative/setup-cml@v1
       - name: Train model
-        env:
-          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # env:
+        #   REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}  
         run: |
-          pip install -r src/requirements.txt
+          pip install -r requirements.txt
           python src/model.py
+      - name: lint with flake8
+        run: |
+          pip install flake8
+      - name: Test with pytest
+        run: |
+          pip install pytest
+          pytest
