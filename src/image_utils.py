@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-color_dic = dict({'yellow': [[22, 93, 0], [45, 255, 255]], 'green': [[50, 100, 100], [70, 255, 255]], 'blue': [[96, 156, 93], [135, 255, 255]], 'red': [[10, 100, 20],[25, 255,  255]]})
+color_dic = dict({'yellow': [[22, 93, 0], [45, 255, 255]], 'green': [[50, 100, 100], [70, 255, 255]], 'blue': [[96, 156, 93], [135, 255, 255]], 'orange': [[10, 100, 20],[25, 255,  255]]})
 
 class ImageRecognizer:
     def __init__(self):
