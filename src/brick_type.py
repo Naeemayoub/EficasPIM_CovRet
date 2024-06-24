@@ -5,11 +5,25 @@
 
 import numpy as np
 import cv2
+import matplotlib.pyplot as plt
 
-auth_brick = ["Lego", "Other_manufaturer"]
+auth_brick = ["Lego_standard", "Other_manufaturer"]
 brick_types = ["type1", "type2", "type3", "type4", "type_n"]
-fault_types = ["normal", "faulty"]
+fault_types = ["faultless", "faulty"]
 faults_possibilities = ['broken', 'colored']
+
+
+# function for previewing image
+def show_Img(text,img_preview,grayscale=False):
+    #plt.imshow(img_preview)
+    if grayscale==False:
+        #convert a color image from BGR to RGB before previewing
+        plt.imshow(cv2.cvtColor(img_preview, cv2.COLOR_BGR2RGB))
+    else:
+        #option for Grayscale images
+        plt.imshow(cv2.cvtColor(img_preview, cv2.COLOR_GRAY2RGB))
+    plt.title(text)
+    plt.show()
 
 def convertToOpenCVHSV(H, S, V):
     return np.array([H // 2, S * 2.55, V * 2.55], np.uint8)
