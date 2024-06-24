@@ -8,7 +8,8 @@ class LegoBrickRecognizer:
         self.model = self.load_model()
     
     def load_model(self):
-        # Placeholder for loading a pre-trained model
+        # Placeholder for loading a pre-trained model in our example colour base segmentation
+        recognizer = color_segmentation()
         pass
     
     def recognize_brick(self, image_path):
