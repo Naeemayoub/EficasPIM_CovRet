@@ -1,0 +1,210 @@
+# ============================================================
+# PART 6 — SYNTHETIC ABNORMAL-CONDITION GENERATION
+# ============================================================
+
+scenario_generation:
+
+  enabled: true
+  random_seed: 42
+
+  storage:
+    synchronized_file: data/interim/synchronized/conveyor_synchronized.parquet
+    preprocessed_file: data/processed/conveyor_preprocessed.parquet
+    feature_file: data/processed/conveyor_features_causal.parquet
+    integrated_file: data/processed/conveyor_physics_features.parquet
+    partition_file: data/interim/reference/reference_partitions.parquet
+
+    predictor_manifest: outputs/reports/physics/integrated/physics_predictor_manifest.json
+
+    output_directory: data/synthetic
+    report_directory: outputs/reports/scenarios
+
+    scenario_manifest: scenario_manifest.parquet
+    measurement_filename: scenario_measurements.parquet
+    feature_filename: scenario_features.parquet
+    labelled_filename: conveyor_scenario_dataset.parquet
+
+  columns:
+    timestamp: timestamp
+    availability_timestamp: data_available_timestamp
+    segment: segment_id
+    date: acquisition_date
+    partition: reference_partition
+
+    motor_speed: motor_speed_rpm_valid
+    motor_current: motor_current_a_valid
+    motor_voltage: motor_voltage_v_valid
+    motor_frequency: motor_frequency_hz_valid
+    encoder_speed: encoder_rpm_valid
+    belt_tension: belt_tension_n_valid
+    vibration_fatigue: vibration_fatigue_m_s_valid
+    vibration_impact: vibration_impact_m_s2_valid
+    temperature_internal: temperature_internal_c_valid
+    temperature_vibration: temperature_vibration_sensor_c_valid
+
+  sampling:
+    interval_seconds: 1
+    minimum_motor_speed_rpm: 5.0
+    minimum_motor_frequency_hz: 0.5
+    minimum_signal_coverage: 0.95
+    require_contiguous_timestamps: true
+    require_single_parent_segment: true
+    require_single_acquisition_date: true
+    require_single_partition: true
+
+  episode:
+    warmup_seconds: 300
+    onset_seconds: 30
+    sustained_seconds: 120
+    recovery_seconds: 60
+    post_recovery_seconds: 300
+
+    allow_overlapping_parent_windows: false
+    preserve_original_missingness: true
+    minimum_active_intensity: 0.0
+
+  generation:
+    requested_episodes_per_class_per_severity:
+      train: 6
+      calibration: 3
+      evaluation: 3
+
+    severity_levels:
+      - mild
+      - moderate
+      - severe
+
+    include_matched_reference: true
+    allow_cross_partition_sampling: false
+    allow_sampling_with_replacement: false
+    allow_silent_episode_shortfall: false
+
+  classes:
+
+    reference:
+      class_id: 0
+      synthetic_anomaly: false
+
+    motor_overload:
+      class_id: 1
+      perturbations:
+        motor_current:
+          operation: multiply
+          mild: 1.05
+          moderate: 1.10
+          severe: 1.20
+
+    motor_speed_deviation:
+      class_id: 2
+      perturbations:
+        motor_speed:
+          operation: multiply
+          mild: 0.97
+          moderate: 0.93
+          severe: 0.85
+
+    transmission_deviation:
+      class_id: 3
+      perturbations:
+        encoder_speed:
+          operation: multiply
+          mild: 0.95
+          moderate: 0.90
+          severe: 0.80
+
+    excessive_vibration:
+      class_id: 4
+      perturbations:
+        vibration_impact:
+          operation: multiply
+          mild: 1.5
+          moderate: 2.5
+          severe: 4.0
+        vibration_fatigue:
+          operation: multiply
+          mild: 1.5
+          moderate: 2.5
+          severe: 4.0
+
+    # belt_tension_deviation:
+    #   class_id: 5
+    #   perturbations:
+    #     belt_tension:
+    #       operation: signed_fraction
+    #       mild: 0.10
+    #       moderate: 0.25
+    #       severe: 0.50
+
+    thermal_anomaly:
+      class_id: 6
+      perturbations:
+        temperature_internal:
+          operation: add
+          mild: 1.0
+          moderate: 3.0
+          severe: 5.0
+        temperature_vibration:
+          operation: add
+          mild: 0.5
+          moderate: 1.5
+          severe: 2.5
+
+    combined_anomaly:
+      class_id: 7
+      perturbations:
+        motor_current:
+          operation: multiply
+          mild: 1.05
+          moderate: 1.10
+          severe: 1.20
+        encoder_speed:
+          operation: multiply
+          mild: 0.95
+          moderate: 0.90
+          severe: 0.80
+        vibration_impact:
+          operation: multiply
+          mild: 1.5
+          moderate: 2.5
+          severe: 4.0
+
+  labels:
+    reference_class: 0
+    anomaly_column: synthetic_anomaly_label
+    class_column: scenario_class_id
+    class_name_column: scenario_class_name
+    severity_column: scenario_severity
+    episode_column: scenario_episode_id
+    parent_segment_column: parent_segment_id
+    parent_timestamp_column: parent_timestamp
+    intensity_column: scenario_intensity
+    phase_column: scenario_phase
+
+    exclude_warmup_from_training: true
+    exclude_post_recovery_from_training: true
+
+    verified_failure: false
+    verified_healthy_reference: false
+    generate_failure_probability: false
+    generate_rul: false
+
+  feature_regeneration:
+    recompute_instantaneous_features: true
+    recompute_temporal_features: true
+    recompute_operating_conditions: true
+    recompute_physical_residuals: true
+    preserve_unchanged_vision_measurements: true
+    reuse_original_derived_features: false
+    reuse_original_health_scores: false
+    fit_physics_on_synthetic_anomalies: false
+    fit_on_evaluation_partition: false
+
+  safeguards:
+    preserve_original_datasets: true
+    preserve_original_models: true
+    exclude_scenario_metadata_from_predictors: true
+    exclude_parent_identifiers_from_predictors: true
+    exclude_perturbation_intensity_from_predictors: true
+    exclude_labels_from_predictors: true
+    require_effective_perturbation: true
+    require_parent_partition_isolation: true

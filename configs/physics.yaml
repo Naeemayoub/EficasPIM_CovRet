@@ -1,0 +1,1811 @@
+
+project:
+  name: PIM_CovRet
+  modelling_framework: physics_informed_grey_box
+
+storage:
+  input_file: data/processed/conveyor_features_causal.parquet
+
+  output_directory: data/processed
+  output_filename: conveyor_physics_features.parquet
+
+  model_directory: trained_models/physics
+  report_directory: outputs/reports/physics
+
+  split_directory: data/interim/reference
+  split_filename: reference_partitions.parquet
+
+  predictor_manifest: outputs/reports/features/integrated/causal/predictor_manifest.json
+
+unified_residual_normalization:
+
+  storage:
+    input_file: data/processed/conveyor_features_causal.parquet
+    partition_file: data/interim/reference/reference_partitions.parquet
+
+    motor_prediction_file: outputs/reports/physics/motor/motor_reference_predictions.parquet
+    conveyor_prediction_file: outputs/reports/physics/conveyor/conveyor_reference_predictions.parquet
+    vibration_prediction_file: outputs/reports/physics/vibration/vibration_reference_predictions.parquet
+    thermal_prediction_file: outputs/reports/physics/thermal/thermal_reference_predictions.parquet
+
+    model_directory: trained_models/physics
+    model_filename: residual_normalizer.json
+
+    report_directory: outputs/reports/physics/residuals
+    prediction_filename: normalized_residual_predictions.parquet
+
+  columns:
+    timestamp: timestamp
+    availability_timestamp: data_available_timestamp
+    segment: segment_id
+    date: acquisition_date
+    partition: reference_partition
+    speed: motor_speed_rpm_valid
+
+  calibration:
+    partition: calibration
+    speed_band_width_rpm: 100.0
+    minimum_observations: 100
+    minimum_dates: 2
+
+    mad_consistency_factor: 1.4826
+    iqr_consistency_factor: 1.349
+
+    allow_global_fallback: false
+    allow_unsupported_context: false
+
+    empirical_tail_levels:
+      - 0.05
+      - 0.01
+      - 0.001
+
+  thermal:
+    selected_model: TH0
+    primary_horizon_seconds: 300
+    auxiliary_horizon_seconds: 60
+    align_to_target_timestamp: true
+    use_origin_speed_context: true
+
+  channels:
+
+    motor_voltage:
+      subsystem: motor
+      model: M1
+      direction: two_sided
+      unit: V
+      candidate_for_fusion: true
+
+    motor_speed:
+      subsystem: motor
+      model: M2
+      direction: two_sided
+      unit: RPM
+      candidate_for_fusion: true
+
+    motor_current:
+      subsystem: motor
+      model: M3A
+      direction: upper
+      unit: A
+      candidate_for_fusion: true
+
+    conveyor_encoder:
+      subsystem: conveyor
+      model: primary
+      direction: two_sided
+      unit: RPM
+      candidate_for_fusion: true
+
+    vibration_fatigue:
+      subsystem: vibration
+      model: V0
+      direction: upper
+      unit: dimensionless
+      candidate_for_fusion: true
+
+    vibration_impact:
+      subsystem: vibration
+      model: V0
+      direction: upper
+      unit: dimensionless
+      candidate_for_fusion: true
+
+    thermal_internal_300s:
+      subsystem: thermal
+      model: TH0
+      direction: upper
+      unit: C
+      candidate_for_fusion: true
+
+    thermal_vibration_300s:
+      subsystem: thermal
+      model: TH0
+      direction: upper
+      unit: C
+      candidate_for_fusion: true
+
+    thermal_internal_60s:
+      subsystem: thermal
+      model: TH0
+      direction: upper
+      unit: C
+      candidate_for_fusion: false
+
+  exclusions:
+    tension_residuals: true
+    tension_classifier_probabilities: true
+    vision_conditioned_residuals: true
+    actuator_residuals: true
+    motor_current_tension_conditioned: true
+    thermal_dynamic_residuals: true
+
+  integrity:
+    preserve_all_rows: true
+    require_unique_temporal_keys: true
+    require_partition_consistency: true
+    require_calibration_only_fitting: true
+    require_finite_scores: true
+    allow_future_residual_alignment: false
+
+  fusion:
+    preferred_score: empirical_anomaly_score
+    approval_deferred: true
+    generate_health_index: false
+
+data:
+  mode: causal
+
+  timestamp_column: timestamp
+  availability_timestamp_column: data_available_timestamp
+  segment_column: segment_id
+  date_column: acquisition_date
+
+  sampling_interval_seconds: 1.0
+
+  preserve_original_columns: true
+  preserve_all_rows: true
+
+  allow_offline_reconstructed_inputs: false
+  allow_future_observations: false
+
+reference_split:
+  method: chronological_acquisition_date
+
+  train_fraction: 0.60
+  calibration_fraction: 0.20
+  evaluation_fraction: 0.20
+
+  minimum_train_dates: 5
+  minimum_calibration_dates: 2
+  minimum_evaluation_dates: 2
+
+  enforce_date_disjointness: true
+  enforce_segment_disjointness: true
+  enforce_chronological_order: true
+
+  random_shuffle: false
+
+  evaluation_status: retrospective_chronological
+
+reference_fitting:
+  loss: huber
+  huber_delta: 1.345
+
+  minimum_observations: 100
+
+  maximum_function_evaluations: 5000
+
+  require_optimizer_convergence: true
+  require_full_rank: true
+
+  allow_calibration_fitting: false
+  allow_evaluation_fitting: false
+
+  weighting:
+    method: uniform
+
+  residual_scale:
+    method: training_initial_residual_mad
+    allow_iqr_fallback: true
+    allow_arbitrary_epsilon: false
+    measurement_resolution_scale: null
+
+reference_population:
+  verified_healthy_labels_available: false
+  verified_failure_labels_available: false
+
+  interpretation: operational_reference
+
+  operating_conditions:
+    minimum_motor_speed_rpm: 5.0
+    minimum_frequency_hz: 0.5
+
+    steady_state_gradient_threshold_rpm_s: 10.0
+
+    allow_stopped_operation: false
+    allow_transient_operation: false
+
+  exclude_missing_required_inputs: true
+  exclude_nonfinite_inputs: true
+
+  exclude_observations_using_global_outlier_thresholds: false
+
+sensors:
+  motor_speed: motor_speed_rpm_valid
+  encoder_speed: encoder_rpm_valid
+
+  motor_voltage: motor_voltage_v_valid
+  motor_current: motor_current_a_valid
+  motor_frequency: motor_frequency_hz_valid
+
+  belt_tension: belt_tension_n_valid
+
+  vibration_fatigue: vibration_fatigue_m_s_valid
+  vibration_impact: vibration_impact_m_s2_valid
+
+  temperature_internal: temperature_internal_c_valid
+  temperature_external: temperature_external_c_valid
+  temperature_vibration_sensor: temperature_vibration_sensor_c_valid
+
+  vision_detection_count: vis_feat_detection_count
+  vision_product_presence: vis_feat_product_presence
+
+  vision_whitebox_count: vis_feat_whitebox_count
+  vision_greenbox_count: vis_feat_greenbox_count
+  vision_redbox_count: vis_feat_redbox_count
+
+physical_parameters:
+  motor_pole_count: null
+  motor_rated_power_kw: null
+  motor_rated_voltage_v: null
+  motor_rated_current_a: null
+  motor_rated_frequency_hz: null
+
+  motor_efficiency: null
+  motor_power_factor: null
+
+  transmission_ratio: null
+  pulley_diameter_m: null
+
+  belt_reference_tension_n: null
+
+  actuator_position_available: false
+  actuator_force_available: false
+
+residual_normalization:
+  fit_partition: calibration
+
+  method: robust_median_mad
+  allow_iqr_fallback: true
+
+  minimum_group_observations: 100
+
+  speed_band_width_rpm: 100.0
+
+  zero_scale_policy: unscored
+
+  allow_arbitrary_epsilon: false
+
+  extrapolation_policy: flag_and_abstain
+
+health_index:
+  enabled: false
+
+  minimum_available_subsystems: 2
+
+  weighting_method: uniform_available_subsystems
+
+  interpretation: operational_anomaly_indicator
+
+  calibrated_failure_probability: false
+
+reporting:
+  generate_split_summary: true
+  generate_daily_summary: true
+  generate_segment_summary: true
+
+  generate_sensor_coverage: true
+  generate_operating_condition_summary: true
+
+  generate_parameter_reports: true
+  generate_residual_reports: true
+
+  generate_execution_report: true
+
+motor_reference:
+
+  enabled: true
+
+  input_file: data/processed/conveyor_preprocessed.parquet
+  partition_file: data/interim/reference/reference_partitions.parquet
+
+  model_directory: trained_models/physics
+  report_directory: outputs/reports/physics/motor
+
+  columns:
+    timestamp: timestamp
+    segment: segment_id
+    date: acquisition_date
+    partition: reference_partition
+
+    frequency: motor_frequency_hz_valid
+    voltage: motor_voltage_v_valid
+    speed: motor_speed_rpm_valid
+    current: motor_current_a_valid
+    tension: belt_tension_n_valid
+
+  eligibility:
+    forward_operation_only: true
+    minimum_frequency_hz: 0.5
+    minimum_motor_speed_rpm: 5.0
+    maximum_speed_gradient_rpm_s: 10.0
+    sampling_interval_seconds: 1.0
+
+    require_steady_operation: true
+    require_positive_tension: true
+    allow_extrapolation: false
+
+  fitting:
+    method: huber_irls
+    huber_delta: 1.345
+    maximum_iterations: 100
+    convergence_tolerance: 0.0000001 # 1.0e-7 not supported Error '>' not supported between instances of 'float' and 'str'
+    minimum_training_observations: 100
+    maximum_condition_number: 1000000.0 # 1.0e6 not support '>' not supported between instances of 'float' and 'str'
+
+    minimum_scale:
+      voltage: 0.01
+      speed: 0.1
+      current: 0.001
+
+  model_selection:
+    initial_training_dates: 6
+    validation_dates: 3
+    minimum_validation_observations: 100
+    minimum_validation_coverage: 0.80
+    metric: date_macro_mae
+
+  candidates:
+
+    M1:
+      target: voltage
+      equations:
+        - proportional
+        - affine
+
+    M2:
+      target: speed
+      equations:
+        - proportional
+        - affine
+
+    M3A:
+      target: current
+      equations:
+        - affine
+        - quadratic
+
+    M3B:
+      target: current
+      equations:
+        - affine_tension
+        - quadratic_tension
+
+  calibration:
+    method: median_mad
+    minimum_observations: 100
+    iqr_fallback: true
+    zero_scale_policy: abstain
+
+    diagnostic_quantiles:
+      - 0.95
+      - 0.99
+      - 0.999
+
+  audit:
+    save_predictions: true
+    generate_figures: true
+    scatter_sample_size: 20000
+    random_seed: 42
+
+    speed_band_edges_rpm:
+      - 5
+      - 100
+      - 200
+      - 300
+      - 400
+      - 500
+      - 700
+      - 900
+      - 1200
+
+
+conveyor_reference:
+
+  enabled: true
+
+  input_file: data/processed/conveyor_preprocessed.parquet
+
+  partition_file: data/interim/reference/reference_partitions.parquet
+
+  model_file: trained_models/physics/conveyor_reference.json
+
+  report_directory: outputs/reports/physics/conveyor
+
+  prediction_filename: conveyor_reference_predictions.parquet
+
+  columns:
+    timestamp: timestamp
+    segment: segment_id
+    date: acquisition_date
+    partition: reference_partition
+
+    motor_speed: motor_speed_rpm_valid
+    encoder_speed: encoder_rpm_valid
+    tension: belt_tension_n_valid
+
+  operating_conditions:
+    sampling_interval_seconds: 1.0
+    minimum_motor_speed_rpm: 5.0
+    minimum_fitting_encoder_speed_rpm: 5.0
+    maximum_motor_gradient_rpm_s: 10.0
+    minimum_expected_encoder_speed_rpm: 5.0
+
+  fitting:
+    huber_delta: 1.345
+    maximum_function_evaluations: 5000
+    minimum_training_observations: 100
+    maximum_condition_number: 1000000.0
+    minimum_transmission_coefficient: 0.000001
+
+  model_selection:
+    expanding_window_folds: 3
+    minimum_training_dates: 5
+    minimum_validation_observations: 100
+    minimum_validation_coverage: 0.80
+    relative_improvement_required: 0.01
+
+  calibration:
+    minimum_observations: 100
+    allow_iqr_fallback: true
+    allow_arbitrary_epsilon: false
+
+  support:
+    abstain_on_extrapolation: true
+
+  reporting:
+    speed_band_edges_rpm:
+      - 0
+      - 5
+      - 100
+      - 200
+      - 300
+      - 400
+      - 500
+      - 700
+      - 900
+      - 1200
+
+    generate_figures: true
+    figure_dpi: 300
+
+tension_reference:
+
+  enabled: true
+
+  input_file: data/processed/conveyor_features_causal.parquet
+
+  partition_file: data/interim/reference/reference_partitions.parquet
+
+  model_directory: trained_models/physics/tension
+
+  report_directory: outputs/reports/physics/tension
+
+  prediction_filename: tension_reference_predictions.parquet
+
+  columns:
+
+    timestamp: timestamp
+
+    availability_timestamp: data_available_timestamp
+
+    segment: segment_id
+
+    date: acquisition_date
+
+    partition: reference_partition
+
+    motor_speed: motor_speed_rpm_valid
+
+    motor_current: motor_current_a_valid
+
+    tension: belt_tension_n_valid
+
+    vision_count: vis_feat_detection_count
+
+    vision_available: vis_feat_observation_available_flag
+
+  operating_conditions:
+
+    sampling_interval_seconds: 1.0
+
+    minimum_motor_speed_rpm: 5.0
+
+    maximum_speed_gradient_rpm_s: 10.0
+
+    forward_operation_only: true
+
+    steady_operation_only: true
+
+  tension_regimes:
+
+    near_zero_threshold_n: 0.1
+
+    elevated_threshold_n: 1.5
+
+  fitting:
+
+    huber_delta: 1.345
+
+    minimum_training_observations: 100
+
+    maximum_function_evaluations: 5000
+
+    maximum_condition_number: 1000000.0
+
+    minimum_prediction_n: 0.0
+
+  model_selection:
+
+    minimum_training_dates: 5
+
+    expanding_window_folds: 3
+
+    minimum_validation_observations: 100
+
+    minimum_validation_coverage: 0.80
+
+    relative_improvement_required: 0.01
+
+  regime_classifier:
+
+    enabled: true
+
+    n_estimators: 150
+
+    max_depth: 8
+
+    min_samples_leaf: 100
+
+    random_state: 42
+
+    minimum_confidence: 0.80
+
+    minimum_class_observations: 100
+
+    minimum_class_dates: 3
+
+    n_jobs: -1
+
+  calibration:
+
+    minimum_observations: 100
+
+    allow_iqr_fallback: true
+
+    allow_arbitrary_epsilon: false
+
+  support:
+
+    abstain_on_extrapolation: true
+
+  reporting:
+
+    generate_figures: true
+
+    figure_dpi: 300
+
+    scatter_sample_size: 15000
+
+    random_seed: 42
+
+    speed_band_edges_rpm:
+
+      - 0
+      - 5
+      - 100
+      - 200
+      - 300
+      - 400
+      - 500
+      - 700
+      - 900
+      - 1200
+# ============================================================
+# PART 5.6: VIBRATION REFERENCE MODELLING
+# ============================================================
+
+vibration_reference:
+
+  storage:
+
+    input_file: data/processed/conveyor_features_causal.parquet
+
+    partition_file: data/interim/reference/reference_partitions.parquet
+
+    model_directory: trained_models/physics
+
+    report_directory: outputs/reports/physics/vibration
+
+    model_filename: vibration_reference.json
+
+    prediction_filename: vibration_reference_predictions.parquet
+
+  columns:
+
+    timestamp: timestamp
+
+    availability_timestamp: data_available_timestamp
+
+    segment: segment_id
+
+    date: acquisition_date
+
+    partition: reference_partition
+
+    speed: motor_speed_rpm_valid
+
+    current: motor_current_a_valid
+
+    tension: belt_tension_n_valid
+
+    fatigue: vibration_fatigue_m_s_valid
+
+    impact: vibration_impact_m_s2_valid
+
+    vision: vis_feat_detection_count
+
+  transformation:
+
+    method: log1p
+
+    fatigue_scale: 0.001
+
+    impact_scale: 1.0
+
+  eligibility:
+
+    sampling_interval_seconds: 1.0
+
+    minimum_motor_speed_rpm: 5.0
+
+    maximum_speed_gradient_rpm_s: 10.0
+
+    forward_operation_only: true
+
+    require_steady_operation: true
+
+    startup_exclusion_seconds: 5.0
+
+    require_positive_tension: true
+
+    allow_extrapolation: false
+
+  fitting:
+
+    method: quantile_regression
+
+    solver: highs
+
+    alpha: 0.0
+
+    median_quantile: 0.50
+
+    upper_quantile: 0.95
+
+    minimum_training_observations: 100
+
+    maximum_condition_number: 1000000.0
+
+    require_full_rank: true
+
+    subsampling:
+
+      enabled: true
+
+      maximum_training_observations: 10000
+
+      random_seed: 42
+
+      speed_band_width_rpm: 100.0
+
+    progress:
+
+      enabled: true
+
+  selection:
+
+    primary_candidates:
+
+      - V0
+
+      - V1
+
+      - V2
+
+      - V3
+
+    initial_training_dates: 5
+
+    validation_dates: 4
+
+    minimum_validation_observations: 100
+
+    minimum_validation_coverage: 0.80
+
+    minimum_relative_improvement: 0.01
+
+    metric: date_macro_mae
+
+  calibration:
+
+    minimum_observations: 100
+
+    method: median_mad
+
+    allow_iqr_fallback: true
+
+    allow_arbitrary_epsilon: false
+
+    zero_scale_policy: unscored
+
+    quantiles:
+
+      - 0.95
+
+      - 0.99
+
+      - 0.999
+
+  audit:
+
+    save_predictions: true
+
+    generate_figures: true
+
+    scatter_sample_size: 20000
+
+    random_seed: 42
+
+    speed_band_edges:
+
+      - 5
+
+      - 100
+
+      - 200
+
+      - 300
+
+      - 400
+
+      - 500
+
+      - 700
+
+      - 900
+
+      - 1200
+
+  integration:
+
+    approved_for_health_fusion: false
+
+    approval_status: pending_experimental_review
+
+    verified_healthy_reference: false
+
+    verified_failure_labels_available: false
+
+    waveform_available: false
+
+    spectral_analysis_enabled: false
+
+    evaluation_status: retrospective_chronological
+
+tension_integration_policy:
+
+  experimental_status: completed
+
+  selected_reference_model: T1
+
+  regression_reference_available: true
+
+  regression_generalization_accepted: false
+
+  regime_classifier_accepted: false
+
+  vision_contribution_demonstrated: false
+
+  approved_for_health_fusion: false
+
+  include_standardized_residual_in_health_index: false
+
+  include_regime_disagreement_in_health_index: false
+
+  include_classifier_probabilities_in_predictors: false
+
+  retain_measured_tension_features: true
+
+  retain_tension_temporal_features: true
+
+  retain_tension_quality_features: true
+
+  retain_experimental_reference_outputs: true
+
+  verified_healthy_tension_reference: false
+
+  commanded_tension_setpoint_available: false
+
+  physical_stiffness_identified: false
+
+  evaluation_status: retrospective_chronological
+
+  review_required_after_new_experiments: true
+
+# ============================================================
+# PART 5.7 - THERMAL REFERENCE MODELLING
+# ============================================================
+
+thermal_reference:
+
+  enabled: true
+
+  input_file: data/processed/conveyor_features_causal.parquet
+
+  partition_file: data/interim/reference/reference_partitions.parquet
+
+  model_directory: trained_models/physics/thermal
+
+  report_directory: outputs/reports/physics/thermal
+
+  prediction_filename: thermal_reference_predictions.parquet
+
+  columns:
+
+    timestamp: timestamp
+
+    availability_timestamp: data_available_timestamp
+
+    segment: segment_id
+
+    date: acquisition_date
+
+    partition: reference_partition
+
+    internal: temperature_internal_c_valid
+
+    vibration: temperature_vibration_sensor_c_valid
+
+    ambient: temperature_external_c_valid
+
+    current: motor_current_a_valid
+
+    speed: motor_speed_rpm_valid
+
+  targets:
+
+    - internal
+
+    - vibration
+
+  temporal:
+
+    sampling_interval_seconds: 1.0
+
+    prediction_horizons_seconds: [1, 60, 300]
+
+    primary_horizon_seconds: 60
+
+    allow_cross_segment_prediction: false
+
+    allow_cross_partition_prediction: false
+
+    future_input_policy: frozen_at_forecast_origin
+
+  fitting:
+
+    minimum_training_observations: 100
+
+    huber_delta: 1.345
+
+    robust_loss_scale_c: 0.1
+
+    maximum_function_evaluations: 300
+
+    maximum_training_observations: 20000
+
+    random_seed: 42
+
+    minimum_cooling_coefficient_s_inv: 0.000001
+
+    maximum_cooling_coefficient_s_inv: 0.1
+
+    initial_time_constants_seconds: [60, 600, 3600]
+
+    maximum_equilibrium_rise_c: 100.0
+
+    speed_scaling_rad_s: 100.0
+
+  model_selection:
+
+    minimum_training_dates: 5
+
+    expanding_window_folds: 3
+
+    minimum_validation_observations: 100
+
+    minimum_validation_coverage: 0.80
+
+    relative_improvement_required: 0.01
+
+  calibration:
+
+    minimum_observations: 100
+
+    allow_iqr_fallback: true
+
+    allow_arbitrary_epsilon: false
+
+  support:
+
+    abstain_on_extrapolation: true
+
+    ambient_extrapolation_policy: abstain
+
+    report_unsupported_observations: true
+
+  reporting:
+
+    generate_figures: true
+
+    figure_dpi: 300
+
+    speed_band_edges_rpm:
+      [0, 5, 100, 200, 300, 400, 500, 700, 900, 1200]
+
+    ambient_band_edges_c:
+      [0, 15, 18, 20, 22, 24, 26, 30, 40, 100]
+
+# ============================================================
+# PART 5.8 - VISION-CONDITIONED REFERENCE MODELLING
+# ============================================================
+
+vision_reference:
+
+  enabled: true
+
+  input_file: data/processed/conveyor_features_causal.parquet
+
+  partition_file: data/interim/reference/reference_partitions.parquet
+
+  model_directory: trained_models/physics/vision
+
+  report_directory: outputs/reports/physics/vision
+
+  prediction_filename: vision_reference_predictions.parquet
+
+  columns:
+
+    timestamp: timestamp
+
+    availability_timestamp: data_available_timestamp
+
+    segment: segment_id
+
+    date: acquisition_date
+
+    partition: reference_partition
+
+    speed: motor_speed_rpm_valid
+
+    frequency: motor_frequency_hz_valid
+
+    current: motor_current_a_valid
+
+    encoder: encoder_rpm_valid
+
+    tension: belt_tension_n_valid
+
+    fatigue: vibration_fatigue_m_s_valid
+
+    impact: vibration_impact_m_s2_valid
+
+    vision_available: vision_available
+
+    count: vis_feat_detection_count
+
+    whitebox: vis_feat_whitebox_count
+
+    greenbox: vis_feat_greenbox_count
+
+    redbox: vis_feat_redbox_count
+
+    other: vis_feat_other_count
+
+    distance: vis_feat_mean_distance_mm
+
+  targets:
+
+    - current
+    - encoder
+    - tension
+    - fatigue
+    - impact
+
+  operating_conditions:
+
+    sampling_interval_seconds: 1.0
+
+    minimum_motor_speed_rpm: 5.0
+
+    maximum_speed_gradient_rpm_s: 10.0
+
+    minimum_frequency_hz: 0.5
+
+    forward_operation_only: true
+
+    steady_operation_only: true
+
+  fitting:
+
+    maximum_training_observations: 20000
+
+    minimum_training_observations: 100
+
+    minimum_positive_observations: 100
+
+    minimum_positive_dates: 3
+
+    minimum_class_observations: 100
+
+    minimum_class_dates: 3
+
+    huber_delta: 1.345
+
+    maximum_iterations: 60
+
+    convergence_tolerance: 0.000001
+
+    ridge_penalty: 0.00001
+
+    random_seed: 42
+
+    speed_band_width_rpm: 100.0
+
+    positive_sampling_fraction: 0.25
+
+  transformations:
+
+    fatigue_scale: 0.001
+
+    impact_scale: 1.0
+
+    speed_scale_rpm: 1000.0
+
+    frequency_scale_hz: 30.0
+
+    distance_scale_mm: 1000.0
+
+  model_selection:
+
+    minimum_training_dates: 5
+
+    expanding_window_folds: 3
+
+    minimum_validation_observations: 100
+
+    minimum_validation_positive_observations: 30
+
+    minimum_validation_positive_dates: 2
+
+    minimum_validation_coverage: 0.80
+
+    relative_positive_mae_improvement_required: 0.01
+
+    maximum_overall_mae_deterioration: 0.01
+
+  calibration:
+
+    minimum_observations: 100
+
+    allow_iqr_fallback: true
+
+    allow_arbitrary_epsilon: false
+
+  evaluation:
+
+    minimum_positive_observations: 100
+
+    minimum_positive_dates: 3
+
+    require_matched_comparisons: true
+
+  support:
+
+    abstain_on_extrapolation: true
+
+  reporting:
+
+    generate_figures: true
+
+    figure_dpi: 300
+
+# ============================================================
+# PART 5.10: PHYSICS-INFORMED HEALTH INDEX
+# ============================================================
+
+health_index_reference:
+
+  storage:
+    input_file: outputs/reports/physics/residuals/normalized_residual_predictions.parquet
+
+    model_directory: trained_models/physics/health_index
+
+    report_directory: outputs/reports/physics/health_index
+
+    model_filename: health_index_reference.json
+
+    prediction_filename: health_index_predictions.parquet
+
+    event_filename: health_index_events.csv
+
+  columns:
+    timestamp: timestamp
+    availability_timestamp: data_available_timestamp
+    segment: segment_id
+    date: acquisition_date
+    partition: reference_partition
+
+  calibration:
+
+    channel_calibration_dates: 3
+    minimum_fusion_calibration_dates: 2
+
+    speed_band_width_rpm: 100.0
+
+    minimum_channel_observations: 100
+    minimum_channel_dates: 2
+
+    minimum_pattern_observations: 100
+    minimum_pattern_dates: 2
+
+    restrict_to_observed_speed_range: true
+
+  channels:
+
+    motor_voltage:
+      subsystem: motor
+      direction: two_sided
+
+    motor_speed:
+      subsystem: motor
+      direction: two_sided
+
+    motor_current:
+      subsystem: motor
+      direction: upper
+
+    conveyor_encoder:
+      subsystem: conveyor
+      direction: two_sided
+
+    vibration_fatigue:
+      subsystem: vibration
+      direction: upper
+
+    vibration_impact:
+      subsystem: vibration
+      direction: upper
+
+    thermal_internal_300s:
+      subsystem: thermal
+      direction: upper
+
+    thermal_vibration_300s:
+      subsystem: thermal
+      direction: upper
+
+  subsystem_weights:
+    motor: 0.25
+    conveyor: 0.25
+    vibration: 0.25
+    thermal: 0.25
+
+  fusion:
+
+    primary_configuration: hi7_rms
+
+    configurations:
+
+      hi7_rms:
+        include_fatigue: false
+        aggregation: rms
+        minimum_subsystems: 3
+
+      hi8_rms:
+        include_fatigue: true
+        aggregation: rms
+        minimum_subsystems: 3
+
+      hi7_mean:
+        include_fatigue: false
+        aggregation: mean
+        minimum_subsystems: 3
+
+      hi7_max:
+        include_fatigue: false
+        aggregation: max
+        minimum_subsystems: 3
+
+      hi7_complete:
+        include_fatigue: false
+        aggregation: rms
+        minimum_subsystems: 4
+
+  temporal:
+
+    sampling_interval_seconds: 1.0
+
+    smoothing_window_seconds: 60
+
+    minimum_window_coverage: 0.80
+
+    persistence_seconds: 10
+
+    empirical_tail_threshold: 0.01
+
+  interpretation:
+
+    verified_healthy_reference: false
+    verified_failure_reference: false
+    failure_probability: false
+    remaining_useful_life: false
+
+    indicator_type: relative_operational_condition
+
+# ============================================================
+# PART 5.10B.1
+# HEALTH INDEX CALIBRATION SUPPORT FEASIBILITY
+# ============================================================
+
+health_calibration_support:
+
+  enabled: true
+
+  storage:
+
+    input_file: outputs/reports/physics/residuals/normalized_residual_predictions.parquet
+
+    report_directory: outputs/reports/physics/health_calibration_support
+
+  columns:
+
+    timestamp: timestamp
+    availability_timestamp: data_available_timestamp
+    segment: segment_id
+    date: acquisition_date
+    partition: reference_partition
+
+  support:
+
+    speed_band_width_rpm: 100.0
+
+    minimum_channel_observations: 100
+    minimum_channel_dates: 2
+
+    minimum_fusion_observations: 100
+    minimum_fusion_dates: 2
+
+    restrict_observed_speed_range: true
+
+    minimum_available_subsystems: 3
+
+    allow_global_fallback: false
+
+    provisional_coverage_target: 0.80
+
+    empirical_tail_thresholds:
+
+      - 0.05
+      - 0.01
+      - 0.001
+
+  experiments:
+
+    original:
+
+      channel_reference: calibration_early
+      fusion_reference: calibration_late
+
+      channel_calibration_dates: 3
+
+    revised:
+
+      channel_reference: training
+      fusion_reference: calibration
+
+  channels:
+
+    motor_voltage:
+
+      subsystem: motor
+
+      residual_column: phys_norm_motor_voltage_residual
+
+      speed_column: phys_norm_motor_voltage_context_speed_rpm
+
+      direction: two_sided
+
+      primary: true
+
+    motor_speed:
+
+      subsystem: motor
+
+      residual_column: phys_norm_motor_speed_residual
+
+      speed_column: phys_norm_motor_speed_context_speed_rpm
+
+      direction: two_sided
+
+      primary: true
+
+    motor_current:
+
+      subsystem: motor
+
+      residual_column: phys_norm_motor_current_residual
+
+      speed_column: phys_norm_motor_current_context_speed_rpm
+
+      direction: upper
+
+      primary: true
+
+    conveyor_encoder:
+
+      subsystem: conveyor
+
+      residual_column: phys_norm_conveyor_encoder_residual
+
+      speed_column: phys_norm_conveyor_encoder_context_speed_rpm
+
+      direction: two_sided
+
+      primary: true
+
+    vibration_impact:
+
+      subsystem: vibration
+
+      residual_column: phys_norm_vibration_impact_residual
+
+      speed_column: phys_norm_vibration_impact_context_speed_rpm
+
+      direction: upper
+
+      primary: true
+
+    thermal_internal_300s:
+
+      subsystem: thermal
+
+      residual_column: phys_norm_thermal_internal_300s_residual
+
+      speed_column: phys_norm_thermal_internal_300s_context_speed_rpm
+
+      direction: upper
+
+      primary: true
+
+    thermal_vibration_300s:
+
+      subsystem: thermal
+
+      residual_column: phys_norm_thermal_vibration_300s_residual
+
+      speed_column: phys_norm_thermal_vibration_300s_context_speed_rpm
+
+      direction: upper
+
+      primary: true
+
+    vibration_fatigue:
+
+      subsystem: vibration
+
+      residual_column: phys_norm_vibration_fatigue_residual
+
+      speed_column: phys_norm_vibration_fatigue_context_speed_rpm
+
+      direction: upper
+
+      primary: false
+
+  configurations:
+
+    hi7_rms:
+
+      include_auxiliary: false
+      minimum_subsystems: 3
+      require_complete_channels: false
+
+    hi8_rms:
+
+      include_auxiliary: true
+      minimum_subsystems: 3
+      require_complete_channels: false
+
+    hi7_mean:
+
+      include_auxiliary: false
+      minimum_subsystems: 3
+      require_complete_channels: false
+
+    hi7_max:
+
+      include_auxiliary: false
+      minimum_subsystems: 3
+      require_complete_channels: false
+
+    hi7_complete:
+
+      include_auxiliary: false
+      minimum_subsystems: 4
+      require_complete_channels: true
+
+  safeguards:
+
+    preserve_existing_models: true
+
+    preserve_existing_reports: true
+
+    allow_evaluation_reference_fitting: false
+
+    allow_evaluation_residual_distribution_analysis: false
+
+    generate_health_index: false
+
+    generate_failure_labels: false
+
+    approve_health_fusion: false
+# audit:
+#   minimum_observations_per_speed_band: 100
+
+#   speed_band_edges_rpm:
+#     - 0
+#     - 5
+#     - 100
+#     - 200
+#     - 300
+#     - 400
+#     - 500
+#     - 700
+#     - 900
+#     - 1200
+
+# Part 5.10B.2
+health_index_revised_reference:
+  storage:
+    input_file: outputs/reports/physics/residuals/normalized_residual_predictions.parquet
+    model_directory: trained_models/physics/health_index_revised
+    report_directory: outputs/reports/physics/health_index_revised
+    model_filename: health_index_reference.json
+    prediction_filename: health_index_predictions.parquet
+    event_filename: health_index_events.csv
+  columns:
+    timestamp: timestamp
+    availability_timestamp: data_available_timestamp
+    segment: segment_id
+    date: acquisition_date
+    partition: reference_partition
+  calibration:
+    channel_calibration_dates: 3
+    minimum_fusion_calibration_dates: 2
+    speed_band_width_rpm: 100.0
+    minimum_channel_observations: 100
+    minimum_channel_dates: 2
+    minimum_pattern_observations: 100
+    minimum_pattern_dates: 2
+    restrict_to_observed_speed_range: true
+    reference_design: training_then_calibration
+  channels:
+    motor_voltage:
+      subsystem: motor
+      direction: two_sided
+    motor_speed:
+      subsystem: motor
+      direction: two_sided
+    motor_current:
+      subsystem: motor
+      direction: upper
+    conveyor_encoder:
+      subsystem: conveyor
+      direction: two_sided
+    vibration_impact:
+      subsystem: vibration
+      direction: upper
+    thermal_internal_300s:
+      subsystem: thermal
+      direction: upper
+    thermal_vibration_300s:
+      subsystem: thermal
+      direction: upper
+    vibration_fatigue:
+      subsystem: vibration
+      direction: upper
+  subsystem_weights:
+    motor: 0.25
+    conveyor: 0.25
+    vibration: 0.25
+    thermal: 0.25
+  fusion:
+    primary_configuration: hi7_rms
+    configurations:
+      hi7_rms:
+        include_fatigue: false
+        aggregation: rms
+        minimum_subsystems: 3
+      hi8_rms:
+        include_fatigue: true
+        aggregation: rms
+        minimum_subsystems: 3
+      hi7_mean:
+        include_fatigue: false
+        aggregation: mean
+        minimum_subsystems: 3
+      hi7_max:
+        include_fatigue: false
+        aggregation: max
+        minimum_subsystems: 3
+      hi7_complete:
+        include_fatigue: false
+        aggregation: rms
+        minimum_subsystems: 4
+        require_complete_channels: true
+  temporal:
+    sampling_interval_seconds: 1.0
+    smoothing_window_seconds: 60
+    minimum_window_coverage: 0.8
+    persistence_seconds: 10
+    empirical_tail_threshold: 0.01
+  interpretation:
+    verified_healthy_reference: false
+    verified_failure_reference: false
+    failure_probability: false
+    remaining_useful_life: false
+    indicator_type: relative_operational_condition
+# ============================================================
+# PART 5.10B.4
+# CHRONOLOGICAL OUT-OF-FOLD RESIDUAL SENSITIVITY
+# ============================================================
+
+oof_residual_reference:
+
+  enabled: true
+
+  storage:
+
+    feature_file: data/processed/conveyor_features_causal.parquet
+
+    partition_file: data/interim/reference/reference_partitions.parquet
+
+    residual_file: outputs/reports/physics/residuals/normalized_residual_predictions.parquet
+
+    baseline_prediction_file: outputs/reports/physics/health_index_revised/health_index_predictions.parquet
+
+    model_directory: trained_models/physics/oof_sensitivity
+
+    report_directory: outputs/reports/physics/oof_sensitivity
+
+    prediction_filename: oof_residual_predictions.parquet
+
+    fold_manifest_filename: oof_fold_manifest.parquet
+
+  columns:
+
+    timestamp: timestamp
+    availability_timestamp: data_available_timestamp
+    segment: segment_id
+    date: acquisition_date
+    partition: reference_partition
+
+  cross_validation:
+
+    method: expanding_window
+
+    reference_partition: train
+
+    expected_training_dates: 15
+
+    initial_training_dates: 6
+
+    validation_dates_per_fold: 3
+
+    number_of_folds: 3
+
+    shuffle: false
+
+    allow_date_overlap: false
+
+    allow_segment_overlap: false
+
+    allow_future_training: false
+
+    allow_calibration_training: false
+
+    allow_evaluation_training: false
+
+  physical_models:
+
+    motor_voltage:
+      model_id: M1
+      equation: affine
+      refit: true
+
+    motor_speed:
+      model_id: M2
+      equation: affine
+      refit: true
+
+    motor_current:
+      model_id: M3A
+      equation: quadratic
+      refit: true
+
+    conveyor_encoder:
+      model_id: C2
+      equation: affine
+      refit: true
+
+    vibration_impact:
+      model_id: V0
+      equation: constant
+      refit: true
+
+    vibration_fatigue:
+      model_id: V0
+      equation: constant
+      refit: true
+      auxiliary: true
+
+    thermal_internal_300s:
+      model_id: TH0
+      equation: persistence
+      horizon_seconds: 300
+      refit: false
+
+    thermal_vibration_300s:
+      model_id: TH0
+      equation: persistence
+      horizon_seconds: 300
+      refit: false
+
+  experiments:
+
+    full_in_sample:
+
+      channel_reference: full_training
+      residual_source: existing_physical_models
+
+    matched_in_sample:
+
+      channel_reference: oof_validation_dates
+      residual_source: existing_physical_models
+
+    chronological_oof:
+
+      channel_reference: oof_validation_dates
+      residual_source: fold_specific_physical_models
+
+  calibration:
+
+    inherit_from: health_index_revised_reference
+
+    speed_band_width_rpm: 100.0
+
+    minimum_channel_observations: 100
+
+    minimum_channel_dates: 2
+
+    minimum_pattern_observations: 100
+
+    minimum_pattern_dates: 2
+
+    restrict_to_observed_speed_range: true
+
+    allow_global_fallback: false
+
+    provisional_coverage_target: 0.80
+
+  comparison:
+
+    primary_configuration: hi7_rms
+
+    compare_matched_observations: true
+
+    compare_matched_reference_support: true
+
+    compare_by_acquisition_date: true
+
+    compare_by_speed_band: true
+
+    compare_by_availability_pattern: true
+
+    empirical_tail_levels:
+      - 0.10
+      - 0.05
+      - 0.01
+      - 0.001
+
+    score_quantiles:
+      - 0.50
+      - 0.90
+      - 0.95
+      - 0.99
+      - 0.999
+
+  safeguards:
+
+    preserve_existing_physical_models: true
+
+    preserve_existing_residual_predictions: true
+
+    preserve_existing_health_index: true
+
+    freeze_physical_model_families: true
+
+    allow_model_reselection: false
+
+    allow_unsupported_context: false
+
+    allow_evaluation_reference_fitting: false
+
+    allow_evaluation_threshold_optimization: false
+
+    allow_failure_label_generation: false
+
+    allow_failure_probability_generation: false
+
+    allow_rul_generation: false
+
+    approve_health_fusion: false
+
+    approve_ml_training_features: false
+# ============================================================
+# PART 5.11
+# INTEGRATED PHYSICS-INFORMED FEATURE PIPELINE
+# ============================================================
+
+physics_feature_integration:
+
+  expected_rows: 439966
+
+  expected_evaluation_scores: 74896
+
+  storage:
+
+    feature_file: data/processed/conveyor_features_causal.parquet
+
+    partition_file: data/interim/reference/reference_partitions.parquet
+
+    residual_file: outputs/reports/physics/residuals/normalized_residual_predictions.parquet
+
+    health_file: outputs/reports/physics/health_index_revised/health_index_predictions.parquet
+
+    predictor_manifest: outputs/reports/features/integrated/causal/predictor_manifest.json
+
+    output_file: data/processed/conveyor_physics_features.parquet
+
+    report_directory: outputs/reports/physics/integrated

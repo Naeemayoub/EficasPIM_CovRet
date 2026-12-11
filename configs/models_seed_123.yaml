@@ -1,0 +1,203 @@
+supervised_learning:
+  random_seed: 123
+  storage:
+    dataset_file: data/synthetic/conveyor_scenario_dataset.parquet
+    episode_feature_file: data/synthetic/scenario_features.parquet
+    scenario_manifest_file: data/synthetic/scenario_manifest.parquet
+    reference_partition_file: data/interim/reference/reference_partitions.parquet
+    predictor_manifest: outputs/reports/scenarios/scenario_predictor_manifest.json
+    model_directory: trained_models/supervised
+    report_directory: outputs/reports/models
+    prediction_directory: outputs/predictions/models
+    figure_directory: outputs/figures/models
+  expected_dataset:
+    rows: 87440
+    matched_pairs: 216
+    causal_predictors: 342
+    physics_predictors: 8
+    partition_rows:
+      train: 43698
+      calibration: 21804
+      evaluation: 21938
+    partition_pairs:
+      train: 108
+      calibration: 54
+      evaluation: 54
+  columns:
+    timestamp: timestamp
+    availability_timestamp: data_available_timestamp
+    acquisition_date: acquisition_date
+    partition: reference_partition
+    segment: segment_id
+    parent_segment: parent_segment_id
+    parent_timestamp: parent_timestamp
+    pair: pair_id
+    episode: scenario_episode_id
+    binary_target: synthetic_anomaly_label
+    original_multiclass_target: scenario_class_id
+    encoded_multiclass_target: model_class_id
+    class_name: scenario_class_name
+    severity: scenario_severity
+    phase: scenario_phase
+    intensity: scenario_intensity
+    supervised_eligible: supervised_eligible
+  partitions:
+    training: train
+    validation: calibration
+    testing: evaluation
+    chronological: true
+    random_row_split: false
+    allow_parent_overlap: false
+    allow_date_overlap: false
+    allow_episode_overlap: false
+  labels:
+    binary:
+      0: reference
+      1: synthetic_anomaly
+    original_to_encoded:
+      0: 0
+      1: 1
+      2: 2
+      3: 3
+      4: 4
+      6: 5
+      7: 6
+    encoded_class_names:
+      0: reference
+      1: motor_overload
+      2: motor_speed_deviation
+      3: transmission_deviation
+      4: excessive_vibration
+      5: thermal_anomaly
+      6: combined_anomaly
+    verified_failure_labels: false
+    verified_healthy_reference: false
+  feature_selection:
+    manifest_only: true
+    fit_partition: train
+    remove_all_missing: true
+    remove_constant: true
+    remove_exact_duplicates: true
+    minimum_training_availability: 0.01
+    correlation_filter:
+      enabled: false
+      threshold: 0.995
+    supervised_selection:
+      enabled: false
+    exclude_quality_features: true
+    exclude_scenario_metadata: true
+    exclude_parent_identifiers: true
+    exclude_target_columns: true
+  experiments:
+    E1:
+      description: Measured sensor baseline
+      groups:
+      - measured
+    E2:
+      description: Measured and instantaneous features
+      groups:
+      - measured
+      - instantaneous
+    E3:
+      description: Non-vision data-driven temporal model
+      groups:
+      - measured
+      - instantaneous
+      - temporal
+    E4:
+      description: Complete data-driven model with vision
+      groups:
+      - measured
+      - instantaneous
+      - temporal
+      - vision
+      - vision_temporal
+    E5:
+      description: Physics-informed model without vision
+      groups:
+      - measured
+      - instantaneous
+      - temporal
+      - physics
+    E6:
+      description: Complete physics-informed hybrid model
+      groups:
+      - measured
+      - instantaneous
+      - temporal
+      - vision
+      - vision_temporal
+      - physics
+  preprocessing:
+    numeric_dtype: float32
+    replace_infinity_with_nan: true
+    random_forest:
+      missing_strategy: median
+      add_missing_indicators: false
+      scaling: none
+    xgboost:
+      missing_strategy: native
+      add_missing_indicators: false
+      scaling: none
+    fit_on_training_only: true
+    preserve_feature_order: true
+  tasks:
+  - binary
+  - multiclass
+  algorithms:
+  - random_forest
+  - xgboost
+  random_forest:
+    n_estimators: 300
+    max_depth: 20
+    min_samples_split: 10
+    min_samples_leaf: 5
+    max_features: sqrt
+    bootstrap: true
+    n_jobs: 4
+    class_weight:
+      binary: null
+      multiclass: balanced
+  xgboost:
+    n_estimators: 400
+    max_depth: 6
+    learning_rate: 0.05
+    min_child_weight: 5
+    subsample: 0.8
+    colsample_bytree: 0.8
+    reg_alpha: 0.01
+    reg_lambda: 1.0
+    tree_method: hist
+    n_jobs: 4
+    balanced_multiclass_sample_weights: true
+  model_selection:
+    hyperparameter_search: false
+    internal_random_cross_validation: false
+    selection_partition: calibration
+    binary_selection_metric: f1
+    multiclass_selection_metric: f1_macro
+  binary_threshold:
+    optimize_on_calibration: true
+    metric: f1
+    default: 0.5
+    minimum: 0.05
+    maximum: 0.95
+    step: 0.01
+  episode_evaluation:
+    sampling_interval_seconds: 1
+    consecutive_positive_bins: 10
+    use_complete_episode_features: true
+    evaluate_reference_episodes: true
+    evaluate_detection_delay: true
+    evaluate_post_recovery: true
+  reproducibility:
+    save_preprocessing: true
+    save_selected_features: true
+    save_label_mapping: true
+    save_predictions: true
+    save_model_parameters: true
+  interpretation:
+    synthetic_abnormal_condition_recognition: true
+    verified_failure_prediction: false
+    real_world_failure_probability: false
+    remaining_useful_life_prediction: false

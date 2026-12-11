@@ -1,0 +1,154 @@
+"""Read-only experimental plots. Run from PIM-CovRet root."""
+import argparse
+from pathlib import Path
+import json
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.colors import Normalize
+from matplotlib.patches import Rectangle
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--root",type=Path,default=Path.cwd())
+    p.add_argument("--out",type=Path)
+    p.add_argument("--formats",nargs="+",default=["eps","svg"],choices=["eps","svg","pdf","png"])
+    a=p.parse_args()
+    root=a.root.resolve()
+    out=a.out or root/"outputs/figures/experimental"
+    out.mkdir(parents=True,exist_ok=True)
+    plt.rcParams.update({"font.family":"DejaVu Serif","font.size":9,"axes.spines.top":False,"axes.spines.right":False,"ps.fonttype":42,"svg.fonttype":"none","legend.frameon":False})
+    def save(fig,name):
+        for ext in a.formats:
+            fig.savefig(out/f"{name}.{ext}",dpi=600,bbox_inches="tight",facecolor="white")
+        plt.close(fig)
+        print("Saved",name)
+    def panel(ax,k,title):
+        ax.set_title(f"({chr(97+k)}) {title}",loc="left",fontsize=9)
+    runs=[("models",f"equal_{s}",s,0) for s in (42,123,2026)]+[("deep_learning","equal",None,60),("deep_learning","equal_L300",None,300)]
+    def read(name,classical=False):
+        frames=[]
+        for family,run,seed,length in runs:
+            if classical and length: continue
+            d=pd.read_csv(root/"outputs/reports"/family/run/name)
+            if seed is not None: d["seed"]=seed
+            d["sequence_length"]=length
+            frames.append(d)
+        return pd.concat(frames,ignore_index=True)
+    d=read("model_performance.csv")
+    d=d[d.partition.eq("evaluation")].copy()
+    d["score"]=d.f1.where(d.task.eq("binary"),d.f1_macro.combine_first(d.macro_f1))*100
+    keys=["experiment","algorithm","sequence_length","task"]
+    assert len(d)==144 and not d.duplicated(keys+["seed"]).any()
+    assert d.groupby(keys).seed.apply(lambda x:set(x)=={42,123,2026}).all()
+    assert np.isfinite(d.score).all()
+    c=read("computational_performance.csv")
+    assert len(c)==144 and not c.duplicated(keys+["seed"]).any()
+    g=d.groupby(keys).score.agg(["mean","std"])
+    fig,axes=plt.subplots(2,2,figsize=(7.1,5.4),layout="constrained")
+    for k,(alg,L,start,title) in enumerate([("random_forest",0,1,"Random forest"),("xgboost",0,1,"XGBoost"),(None,60,7,"Recurrent L60"),(None,300,7,"Recurrent L300")]):
+        ax=axes.flat[k]; labels=[]; vals=[]
+        for i in range(start,start+6):
+            e=f"E{i}"; model=alg or ("lstm" if i%2 else "gru")
+            labels.append(e if alg else f"{e} {model.upper()}")
+            vals.append([g.loc[(e,model,L,t),"mean"] for t in ("binary","multiclass")])
+        v=np.array(vals); im=ax.imshow(v,cmap="Blues",norm=Normalize(0,100),aspect="auto")
+        ax.set_xticks([0,1],["Binary F1","Macro F1"]); ax.set_yticks(range(6),labels)
+        for i,j in np.ndindex(v.shape): ax.text(j,i,f"{v[i,j]:.2f}",ha="center",va="center",color="white" if v[i,j]>65 else "black")
+        if k==1: ax.add_patch(Rectangle((-.5,4.5),2,1,fill=False,edgecolor="#D97706",lw=2))
+        panel(ax,k,title)
+    fig.colorbar(im,ax=axes.ravel().tolist(),label="Mean F1 (%)",shrink=.8)
+    save(fig,"F4_performance_heatmap")
+    sev=read("severity_performance.csv",True)
+    sev=sev[(sev.partition=="evaluation")&(sev.algorithm=="xgboost")]
+    fig,axes=plt.subplots(1,2,figsize=(7.1,3),layout="constrained")
+    for k,(task,metric) in enumerate([("binary","anomaly_detection_recall"),("multiclass","correct_class_recall")]):
+        ax=axes[k]
+        for e,col in zip(["E1","E3","E6"],["#777777","#4477AA","#228833"]):
+            q=sev[(sev.experiment==e)&(sev.task==task)].groupby("severity")[metric].agg(["mean","std"]).reindex(["mild","moderate","severe"])*100
+            ax.errorbar(range(3),q["mean"],yerr=q["std"],marker="o",capsize=3,label=e,color=col)
+        ax.set_xticks(range(3),["Mild","Moderate","Severe"]); ax.set_ylim(0,110); ax.set_ylabel("Recall (%)"); ax.legend(); panel(ax,k,task.capitalize())
+    save(fig,"F5_severity")
+    m=d.merge(c[keys+["seed","training_seconds"]],on=keys+["seed"],validate="one_to_one")
+    fig,axes=plt.subplots(1,2,figsize=(7.1,3.4),layout="constrained")
+    for k,task in enumerate(["binary","multiclass"]):
+        ax=axes[k]
+        for alg,col in zip(["random_forest","xgboost","lstm","gru"],["#4477AA","#228833","#AA3377","#EE7733"]):
+            q=m[(m.task==task)&(m.algorithm==alg)].groupby(["experiment","sequence_length"])[["score","training_seconds"]].mean()
+            ax.scatter(q.training_seconds,q.score,label=alg.replace("_"," ").upper(),color=col,s=22)
+            if alg=="xgboost":
+                r=q.loc[("E6",0)]; ax.scatter(r.training_seconds,r.score,marker="*",s=100,color=col); ax.annotate("E6",(r.training_seconds,r.score),xytext=(4,-12),textcoords="offset points")
+        ax.set_xscale("log"); ax.set_xlabel("Training duration (s)"); ax.set_ylabel("Mean F1 (%)"); panel(ax,k,task.capitalize()); ax.legend(fontsize=6,loc="upper left")
+    save(fig,"F6_performance_cost")
+    categories=[("motor_overload","motor_current_a_valid","scenario_phys_motor_current","Current (A)"),("motor_speed_deviation","motor_speed_rpm_valid","scenario_phys_motor_speed","Motor speed (rpm)"),("transmission_deviation","encoder_rpm_valid","scenario_phys_conveyor_encoder","Encoder (rpm)"),("excessive_vibration","vibration_impact_m_s2_valid","scenario_phys_vibration_impact","Impact (m/s²)"),("thermal_anomaly","temperature_internal_c_valid","scenario_phys_thermal_internal_300s","Temperature (°C)"),("combined_anomaly","motor_current_a_valid","scenario_phys_motor_current","Current (A)")]
+    meta=["reference_partition","pair_id","parent_timestamp","scenario_class_name","scenario_class_id","scenario_severity"]
+    def pick(f,cat):
+        q=f[(f.scenario_class_name==cat)&(f.scenario_severity=="moderate")&f.scenario_class_id.ne(0)]
+        return sorted(q.pair_id.unique(),key=str)[0]
+    def trace(ax,f,col,color,label,origin):
+        f=f.sort_values("parent_timestamp")
+        x=(f.parent_timestamp-origin).dt.total_seconds().to_numpy()
+        y=f[col].to_numpy()
+        for i,ix in enumerate(np.split(np.arange(len(x)),np.flatnonzero(np.diff(x)>1)+1)):
+            ax.plot(x[ix],y[ix],color=color,label=label if i==0 else None,lw=.9)
+    try:
+        cols=list(dict.fromkeys(meta+[x for _,v,r,_ in categories for x in (v,r)]+["motor_frequency_hz_valid","motor_voltage_v_valid"]))
+        f=pd.read_parquet(root/"data/synthetic/scenario_features.parquet",columns=cols)
+        f=f[f.reference_partition.eq("evaluation")].copy()
+        f["parent_timestamp"]=pd.to_datetime(f.parent_timestamp,utc=True)
+        fig,axes=plt.subplots(6,2,figsize=(7.1,10),layout="constrained")
+        for k,(cat,v,r,unit) in enumerate(categories):
+            q=f[f.pair_id.eq(pick(f,cat))]; origin=q.parent_timestamp.min()
+            for j,col in enumerate([v,r]):
+                ax=axes[k,j]
+                for mask,color,label in [(q.scenario_class_id.eq(0),"#4477AA","Reference"),(q.scenario_class_id.ne(0),"#CC6677","Synthetic")]:
+                    trace(ax,q[mask],col,color,label,origin)
+                ax.set_ylabel(unit if j==0 else "Residual (stored units)")
+                if k==0: ax.legend(fontsize=7)
+                if j==0: panel(ax,k,cat.replace("_"," ").capitalize())
+                if k==5: ax.set_xlabel("Elapsed time (s)")
+        save(fig,"F1_physical_response")
+        models=json.loads((root/"outputs/reports/scenarios/scenario_physics_models.json").read_text())
+        ref=f[f.scenario_class_id.eq(0)]
+        fig,axes=plt.subplots(2,2,figsize=(7.1,5.5),layout="constrained")
+        for k,(model,x,y,xlab,ylab) in enumerate([(models["motor"][0],"motor_frequency_hz_valid","motor_voltage_v_valid","Frequency (Hz)","Voltage (V)"),(models["motor"][1],"motor_frequency_hz_valid","motor_speed_rpm_valid","Frequency (Hz)","Motor speed (rpm)"),(models["motor"][2],"motor_frequency_hz_valid","motor_current_a_valid","Frequency (Hz)","Current (A)"),(models["conveyor"],"motor_speed_rpm_valid","encoder_rpm_valid","Motor speed (rpm)","Encoder (rpm)")]):
+            ax=axes.flat[k]; q=ref[[x,y]].replace([np.inf,-np.inf],np.nan).dropna()
+            xx=q[x].to_numpy(); yy=q[y].to_numpy(); coeff=model["coefficients"]
+            pred=np.polynomial.polynomial.polyval(xx,coeff)
+            ax.hexbin(xx,yy,gridsize=35,mincnt=1,cmap="Blues",bins="log")
+            bounds=model["input_ranges"]["frequency"] if k<3 else model["input_support"]["motor_speed"]
+            grid=np.linspace(bounds["minimum"],bounds["maximum"],200)
+            ax.plot(grid,np.polynomial.polynomial.polyval(grid,coeff),color="#CC6677",label="Frozen reference")
+            ax.set_xlabel(xlab); ax.set_ylabel(ylab); panel(ax,k,f'{model["model_id"]}: MAE {np.mean(abs(yy-pred)):.3g}'); ax.legend(fontsize=7)
+        save(fig,"F2_reference_validation")
+    except (FileNotFoundError,ImportError,KeyError,ValueError) as err:
+        print("F1/F2 skipped:",err)
+        plt.close("all")
+    try:
+        preds={}
+        for e in ["E1","E3","E6"]:
+            q=pd.read_parquet(root/f"outputs/predictions/models/equal_42/{e}__xgboost__binary__evaluation.parquet")
+            q["parent_timestamp"]=pd.to_datetime(q.parent_timestamp,utc=True)
+            preds[e]=q
+        fig,axes=plt.subplots(3,2,figsize=(7.1,6.5),layout="constrained")
+        for k,(cat,*_) in enumerate(categories):
+            ax=axes.flat[k]; base=preds["E6"]
+            eligible=base[(base.scenario_class_name==cat)&base.true_target.eq(1)&base.scenario_severity.eq("moderate")]
+            pair=sorted(eligible.pair_id.unique(),key=str)[0]
+            origin=base[base.pair_id.eq(pair)].parent_timestamp.min()
+            for e,col in zip(preds,["#777777","#4477AA","#228833"]):
+                q=preds[e]; q=q[q.pair_id.eq(pair)&q.true_target.eq(1)]
+                threshold=d[(d.experiment==e)&(d.algorithm=="xgboost")&(d.task=="binary")&(d.seed==42)].threshold.iloc[0]
+                q=q.assign(decision_margin=q.predicted_anomaly_score-threshold)
+                trace(ax,q,"decision_margin",col,e,origin)
+            ax.axhline(0,color="black",ls="--",lw=.8); ax.set_ylim(-1,1)
+            ax.set_ylabel("Score − threshold"); ax.set_xlabel("Elapsed time (s)"); panel(ax,k,cat.replace("_"," ").capitalize())
+            if k==0: ax.legend(fontsize=7)
+        save(fig,"F3_temporal_recognition_seed42")
+    except (FileNotFoundError,ImportError,KeyError,ValueError) as err:
+        print("F3 skipped:",err)
+        plt.close("all")
+if __name__=="__main__":
+    main()

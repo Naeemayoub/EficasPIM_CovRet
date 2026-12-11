@@ -1,0 +1,124 @@
+
+# ======================================================
+# PIM_CovRet
+# Data synchronization configuration
+# ======================================================
+
+synchronization:
+
+  timezone: UTC
+
+  sampling_interval_seconds: 1
+
+  grouping_column: segment_id
+
+  timestamp_column: timestamp
+
+  bin_closed: left
+
+  bin_label: left
+
+  preserve_empty_bins: true
+
+  interpolate: false
+
+  cross_segment_alignment: false
+
+
+storage:
+
+  input_file: data/interim/validated/conveyor_combined.parquet
+
+  output_directory: data/interim/synchronized
+
+  output_filename: conveyor_synchronized.parquet
+
+  report_directory: outputs/reports/synchronization
+
+
+clock_correction:
+
+  enabled: false
+
+  reference_source: conveyor
+
+  offsets_seconds: {}
+
+  drift_ppm: {}
+
+
+aggregation:
+
+  mean:
+
+    - encoder_rpm
+    - motor_speed_rpm
+    - motor_voltage_v
+    - motor_current_a
+    - motor_frequency_hz
+    - temperature_internal_c
+    - temperature_external_c
+    - temperature_vibration_sensor_c
+    - humidity_internal_pct
+    - humidity_external_pct
+    - belt_tension_n
+
+  maximum:
+
+    - vibration_fatigue_m_s
+    - vibration_impact_m_s2
+
+  metadata:
+
+    - source_file
+    - segment_id
+    - acquisition_date
+    - data_source
+
+  quality_flag_suffixes:
+
+    - "_flag"
+    - "_parse_error"
+
+
+vision:
+
+  enabled: true
+
+  selection: latest_valid_observation
+
+  availability_column: vision_available
+
+  columns:
+
+    - vision_detection_count
+    - vision_mean_distance_mm
+    - vision_min_distance_mm
+    - vision_max_distance_mm
+    - vision_other_count
+    - vision_WhiteBox_count
+    - vision_GreenBox_count
+    - vision_RedBox_count
+
+  forward_fill: false
+
+  interpolate: false
+
+
+quality:
+
+  calculate_bin_coverage: true
+
+  calculate_empty_bins: true
+
+  calculate_multiple_observation_bins: true
+
+  calculate_sampling_jitter: true
+
+  preserve_source_observation_count: true
+
+  preserve_sensor_valid_counts: true
+
+  preserve_raw_aggregates: true
+
+  preserve_short_segments: true

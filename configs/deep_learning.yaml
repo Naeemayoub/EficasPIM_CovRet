@@ -1,0 +1,180 @@
+
+deep_learning:
+
+  project:
+    name: conveyor_physics_informed_sequential_learning
+    benchmark_name: recurrent_benchmark
+    verified_failures: false
+
+  storage:
+    episode_feature_file: data/synthetic/scenario_features.parquet
+    supervised_file: data/synthetic/conveyor_scenario_dataset.parquet
+    predictor_manifest: outputs/reports/scenarios/scenario_predictor_manifest.json
+
+    model_directory: trained_models/deep_learning
+    report_directory: outputs/reports/deep_learning
+    prediction_directory: outputs/predictions/deep_learning
+    figure_directory: outputs/figures/deep_learning
+
+  columns:
+    timestamp: timestamp
+    availability_timestamp: data_available_timestamp
+    partition: reference_partition
+    date: acquisition_date
+    episode: scenario_episode_id
+    pair: pair_id
+    parent_segment: parent_segment_id
+    parent_timestamp: parent_timestamp
+    binary_target: synthetic_anomaly_label
+    multiclass_target: scenario_class_id
+    class_name: scenario_class_name
+    severity: scenario_severity
+    phase: scenario_phase
+    eligible: supervised_eligible
+
+  expected_dataset:
+    supervised_rows: 87440
+    matched_pairs: 216
+    episodes: 432
+    measured_predictors: 11
+    physics_predictors: 8
+
+    partition_rows:
+      train: 43698
+      calibration: 21804
+      evaluation: 21938
+
+  labels:
+    original_to_encoded:
+      0: 0
+      1: 1
+      2: 2
+      3: 3
+      4: 4
+      6: 5
+      7: 6
+
+    class_names:
+      - reference
+      - motor_overload
+      - motor_speed_deviation
+      - transmission_deviation
+      - excessive_vibration
+      - thermal_anomaly
+      - combined_anomaly
+
+  sequences:
+    primary_length: 60
+    sensitivity_lengths: [30, 60]
+    sampling_interval_seconds: 1
+    stride: 1
+
+    require_complete_history: true
+    allow_cross_episode: false
+    allow_cross_partition: false
+    allow_cross_gap: false
+    allow_future_observations: false
+
+    minimum_endpoint_retention: 1.0
+
+  input_configurations:
+    S1:
+      measured: true
+      physics: false
+      vision: false
+
+    S2:
+      measured: true
+      physics: true
+      vision: false
+
+    S3:
+      measured: true
+      physics: true
+      vision: true
+
+  preprocessing:
+    fit_partition: train
+    scaling: standard
+    missing_strategy: zero_after_scaling
+    append_availability_mask: true
+    minimum_training_availability: 0.01
+    remove_constant_features: true
+    remove_exact_duplicates: true
+    dtype: float32
+
+  architecture:
+    recurrent_layers: 1
+    hidden_size: 32
+    dense_size: 16
+    dropout: 0.2
+    bidirectional: false
+
+  training:
+    optimizer: adamw
+    learning_rate: 0.001
+    weight_decay: 0.0001
+
+    batch_size: 128
+    max_epochs: 30
+    early_stopping_patience: 5
+    gradient_clip_norm: 1.0
+
+    seeds: [42, 123, 2026]
+    multiclass_weighting: balanced
+    binary_weighting: none
+
+    device: auto
+    device_priority: [mps, cuda, cpu]
+    num_workers: 0
+    pin_memory: false
+
+  threshold_selection:
+    partition: calibration
+    metric: f1
+    minimum: 0.05
+    maximum: 0.95
+    step: 0.01
+
+  experiments:
+    E7:
+      algorithm: lstm
+      inputs: S1
+
+    E8:
+      algorithm: gru
+      inputs: S1
+
+    E9:
+      algorithm: lstm
+      inputs: S2
+
+    E10:
+      algorithm: gru
+      inputs: S2
+
+    E11:
+      algorithm: lstm
+      inputs: S3
+
+    E12:
+      algorithm: gru
+      inputs: S3
+
+  evaluation:
+    tasks: [binary, multiclass]
+    partitions: [train, calibration, evaluation]
+    consecutive_positive_bins: 10
+    compare_identical_endpoints: true
+    report_seed_variability: true
+    save_predictions: true
+    save_learning_curves: true
+
+  reproducibility:
+    save_configuration: true
+    save_scaler: true
+    save_model_weights: true
+    save_feature_order: true
+    save_random_seed: true
+    evaluation_used_for_fitting: false
+    evaluation_used_for_threshold_selection: false

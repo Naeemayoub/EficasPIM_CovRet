@@ -1,0 +1,28 @@
+project:
+  name: PIM_CovRet
+  timezone: UTC
+  local_timezone: Europe/Copenhagen
+
+storage:
+  validated_directory: data/interim/validated
+  rejected_directory: data/interim/rejected
+  vision_directory: data/interim/vision
+  report_directory: outputs/reports
+  output_format: parquet
+
+acquisition:
+  expected_sampling_interval_seconds: 1.0
+  segment_gap_seconds: 30
+  maximum_interpolation_gap_seconds: 2
+
+sources:
+  conveyor:
+    enabled: true
+    type: csv
+    directory: data/raw
+    pattern: "ConveyorData_*.csv"
+    timestamp_column: Timestamp
+    timezone: UTC
+    schema: conveyor
+    separator: ","
+    decimal: "."

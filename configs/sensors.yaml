@@ -1,0 +1,208 @@
+
+# ======================================================
+# PIM_CovRet
+# Sensor schema configuration
+# ======================================================
+
+# ======================================================
+# 1. EXISTING CONVEYOR DATASETS
+# ======================================================
+
+conveyor:
+
+  required:
+    - timestamp
+    - encoder_rpm
+    - motor_speed_rpm
+    - motor_voltage_v
+    - motor_current_a
+    - motor_frequency_hz
+    - temperature_internal_c
+    - temperature_external_c
+    - temperature_vibration_sensor_c
+    - humidity_internal_pct
+    - humidity_external_pct
+    - vibration_fatigue_m_s
+    - vibration_impact_m_s2
+    - belt_tension_n
+    - product_distances_raw
+    - product_types_raw
+
+  aliases:
+    "Timestamp": timestamp
+    "Encoder_Speed_[RPM]": encoder_rpm
+    "Motor_Speed_[RPM]": motor_speed_rpm
+    "Motor_Voltage_[V]": motor_voltage_v
+    "Motor_Current_[A]": motor_current_a
+    "Motor_Frequency_[Hz]": motor_frequency_hz
+    "Temperature_Internal_[C]": temperature_internal_c
+    "Temperature_External_[C]": temperature_external_c
+    "Temperature_Vibration_Sensor_[C]": temperature_vibration_sensor_c
+    "Humidity_Internal_[%]": humidity_internal_pct
+    "Humidity_External_[%]": humidity_external_pct
+    "Vibration_Fatigue_[m/s]": vibration_fatigue_m_s
+    "Vibration_Impact_[m/s^2]": vibration_impact_m_s2
+    "Belt_Tension_[N]": belt_tension_n
+    "Distances_[mm]": product_distances_raw
+    "Product_Types": product_types_raw
+
+  numeric:
+    - encoder_rpm
+    - motor_speed_rpm
+    - motor_voltage_v
+    - motor_current_a
+    - motor_frequency_hz
+    - temperature_internal_c
+    - temperature_external_c
+    - temperature_vibration_sensor_c
+    - humidity_internal_pct
+    - humidity_external_pct
+    - vibration_fatigue_m_s
+    - vibration_impact_m_s2
+    - belt_tension_n
+
+
+# ======================================================
+# 2. FUTURE PLC DATA
+# ======================================================
+
+plc:
+
+  required:
+    - timestamp
+    - motor_speed_rpm
+
+  aliases:
+    "Timestamp": timestamp
+    "Encoder_Speed_[RPM]": encoder_rpm
+    "Motor_Speed_[RPM]": motor_speed_rpm
+    "Motor_Voltage_[V]": motor_voltage_v
+    "Motor_Current_[A]": motor_current_a
+    "Motor_Frequency_[Hz]": motor_frequency_hz
+    "Belt_Tension_[N]": belt_tension_n
+
+  numeric:
+    - encoder_rpm
+    - motor_speed_rpm
+    - motor_voltage_v
+    - motor_current_a
+    - motor_frequency_hz
+    - belt_tension_n
+
+
+# ======================================================
+# 3. FUTURE VIBRATION SENSOR DATA
+# ======================================================
+
+vibration:
+
+  required:
+    - timestamp
+    - vibration_fatigue_m_s
+    - vibration_impact_m_s2
+
+  aliases:
+    "Timestamp": timestamp
+    "Vibration_Fatigue_[m/s]": vibration_fatigue_m_s
+    "Vibration_Impact_[m/s^2]": vibration_impact_m_s2
+    "Temperature_Vibration_Sensor_[C]": temperature_vibration_sensor_c
+
+  numeric:
+    - vibration_fatigue_m_s
+    - vibration_impact_m_s2
+    - temperature_vibration_sensor_c
+
+
+# ======================================================
+# 4. FUTURE ACTUATOR DATA
+# ======================================================
+
+actuator:
+
+  required:
+    - timestamp
+    - actuator_position_mm
+    - actuator_force_n
+
+  aliases:
+    "Timestamp": timestamp
+    "Actuator_Position_[mm]": actuator_position_mm
+    "Actuator_Force_[N]": actuator_force_n
+
+  numeric:
+    - actuator_position_mm
+    - actuator_force_n
+
+
+# ======================================================
+# 5. FUTURE ENVIRONMENTAL SENSOR DATA
+# ======================================================
+
+environment:
+
+  required:
+    - timestamp
+
+  aliases:
+    "Timestamp": timestamp
+    "Temperature_Internal_[C]": temperature_internal_c
+    "Temperature_External_[C]": temperature_external_c
+    "Humidity_Internal_[%]": humidity_internal_pct
+    "Humidity_External_[%]": humidity_external_pct
+
+  numeric:
+    - temperature_internal_c
+    - temperature_external_c
+    - humidity_internal_pct
+    - humidity_external_pct
+
+
+# ======================================================
+# 6. FUTURE COMPUTER VISION DATA
+# ======================================================
+
+vision:
+
+  required:
+    - timestamp
+
+  aliases:
+    "Timestamp": timestamp
+    "Distances_[mm]": product_distances_raw
+    "Product_Types": product_types_raw
+    "Product_Type": class_name
+    "Distance_[mm]": product_distance_mm
+    "Confidence": confidence
+    "Track_ID": track_id
+
+  numeric:
+    - product_distance_mm
+    - confidence
+    - x_center
+    - y_center
+    - width
+    - height
+
+
+# ======================================================
+# 7. FUTURE PRODUCT REFERENCE DATA
+# ======================================================
+
+product_reference:
+
+  required:
+    - product_id
+
+  aliases:
+    "Product_ID": product_id
+    "Product_Type": class_name
+    "Length_[mm]": length_mm
+    "Width_[mm]": width_mm
+    "Height_[mm]": height_mm
+    "Weight_[kg]": weight_kg
+
+  numeric:
+    - length_mm
+    - width_mm
+    - height_mm
+    - weight_kg

@@ -1,0 +1,12 @@
+# Append this section to configs/physics.yaml (do not replace existing configuration).
+physics_feature_integration:
+  expected_rows: 439966
+  expected_evaluation_scores: 74896
+  storage:
+    feature_file: data/processed/conveyor_features_causal.parquet
+    partition_file: data/interim/reference/reference_partitions.parquet
+    residual_file: outputs/reports/physics/residuals/normalized_residual_predictions.parquet
+    health_file: outputs/reports/physics/health_index_revised/health_index_predictions.parquet
+    predictor_manifest: outputs/reports/features/integrated/causal/predictor_manifest.json
+    output_file: data/processed/conveyor_physics_features.parquet
+    report_directory: outputs/reports/physics/integrated

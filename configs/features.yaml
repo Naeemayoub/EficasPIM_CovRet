@@ -1,0 +1,459 @@
+
+project:
+  name: PIM_CovRet
+
+storage:
+  input_file: data/processed/conveyor_preprocessed.parquet
+
+  output_directory: data/processed
+
+  offline_output_filename: conveyor_features_offline.parquet
+  causal_output_filename: conveyor_features_causal.parquet
+
+  report_directory: outputs/reports/features
+
+features:
+  mode: causal
+
+  timestamp_column: timestamp
+  availability_timestamp_column: data_available_timestamp
+  segment_column: segment_id
+  date_column: acquisition_date
+
+  sampling_interval_seconds: 1.0
+
+  preserve_original_columns: true
+  preserve_all_rows: true
+
+  allow_cross_segment_features: false
+  allow_future_observations: false
+
+motor:
+  enabled: true
+
+  speed_column: motor_speed_rpm
+  voltage_column: motor_voltage_v
+  current_column: motor_current_a
+  frequency_column: motor_frequency_hz
+
+  stopped_threshold_rpm: 5.0
+  minimum_frequency_hz: 0.5
+
+  calculate_angular_velocity: true
+  calculate_angular_acceleration: true
+  calculate_angular_jerk: true
+
+  calculate_electrical_proxy: true
+  calculate_voltage_frequency_ratio: true
+  calculate_speed_frequency_ratio: true
+
+  calculate_temporal_derivatives: true
+  calculate_direction_consistency: true
+
+  motor_parameters:
+    pole_count: null
+    rated_power_kw: null
+    rated_voltage_v: null
+    rated_current_a: null
+    rated_frequency_hz: null
+    rated_speed_rpm: null
+    rotational_inertia_kg_m2: null
+    power_factor: null
+    efficiency: null
+
+conveyor:
+  enabled: true
+
+  motor_speed_column: motor_speed_rpm
+  encoder_speed_column: encoder_rpm
+
+  minimum_motor_speed_rpm: 5.0
+  minimum_encoder_speed_rpm: 5.0
+
+  transmission_ratio: null
+  pulley_diameter_m: null
+
+  transmission_direction_sign: 1
+
+
+tension:
+  enabled: true
+
+  tension_column: belt_tension_n
+
+  near_zero_threshold_n: 0.1
+  elevated_threshold_n: 1.5
+
+  reference_tension_n: null
+
+
+vibration:
+  enabled: true
+
+  fatigue_column: vibration_fatigue_m_s
+  impact_column: vibration_impact_m_s2
+
+  fatigue_log_scale_m_s: 0.001
+  impact_log_scale_m_s2: 1.0
+
+  interpolate: false
+  smooth: false
+  clip_peaks: false
+
+  audit:
+    upper_tail_quantile: 0.999
+    top_peak_observations: 100
+    context_window_seconds: 30
+
+
+environment:
+  enabled: true
+
+  internal_temperature_column: temperature_internal_c
+  external_temperature_column: temperature_external_c
+  vibration_temperature_column: temperature_vibration_sensor_c
+
+  internal_humidity_column: humidity_internal_pct
+  external_humidity_column: humidity_external_pct
+
+  minimum_psychrometric_temperature_c: 0.0
+  maximum_psychrometric_temperature_c: 50.0
+
+  audit:
+    speed_band_edges_rpm:
+      - 0
+      - 5
+      - 100
+      - 200
+      - 300
+      - 400
+      - 500
+      - 700
+      - 900
+
+    upper_temperature_quantile: 0.999
+    top_temperature_observations: 50
+    context_window_seconds: 300
+    scatter_sample_size: 30000
+
+actuator:
+  enabled: true
+
+  optional: true
+
+  position_column: actuator_position_mm
+  force_column: actuator_force_n
+  tension_column: belt_tension_n
+
+  position_unit: mm
+  force_unit: N
+
+  reference_position_mm: null
+
+  minimum_displacement_mm: 0.01
+
+  motion_threshold_mm_s: 0.01
+
+  allow_missing_actuator: true
+
+  audit:
+    scatter_sample_size: 30000
+    context_window_seconds: 60
+    top_force_observations: 50
+
+
+vision:
+  enabled: true
+
+  calculate_product_presence: true
+  calculate_detection_statistics: true
+  calculate_class_composition: true
+  calculate_detection_dynamics: true
+
+  calculate_unique_throughput: false
+  calculate_mass_loading: false
+  calculate_physical_occupancy: false
+
+  missing_observation_policy: preserve_missing
+
+  interpolate_detections: false
+  forward_fill_detections: false
+
+  distance_unit: mm
+
+  distance_tolerance_mm: 0.000001
+
+  product_classes:
+    - whitebox
+    - greenbox
+    - redbox
+    - other
+
+  ambiguous_product_classes:
+    - whitebox
+
+  product_reference:
+    enabled: false
+    require_unique_configuration: true
+    require_verified_mass: true
+
+  audit:
+    context_window_seconds: 30
+    maximum_context_events: 50
+    scatter_sample_size: 30000
+    minimum_group_observations: 30
+    speed_band_width_rpm: 100
+
+
+rolling:
+  enabled: true
+
+  window_seconds:
+    - 10
+    - 30
+    - 60
+    - 300
+
+  minimum_coverage_fraction: 0.8
+
+  trailing_only: true
+  require_full_window: true
+
+  statistics:
+    - mean
+    - std
+    - minimum
+    - maximum
+    - median
+    - range
+    - q95
+    - slope
+
+  minimum_positive_vision_observations: 3
+  minimum_positive_distance_coverage: 0.8
+
+  calculate_cross_sensor_correlations: true
+
+  include_humidity: false
+  include_actuator: false
+
+  track_reconstruction_provenance: true
+
+  signals:
+
+    motor_speed_abs:
+      statistics: [mean, std, minimum, maximum, median, slope]
+
+    motor_current:
+      statistics: [mean, std, maximum, median, slope]
+
+    motor_voltage:
+      statistics: [mean, std]
+
+    motor_frequency:
+      statistics: [mean, std]
+
+    motor_ui_proxy:
+      statistics: [mean, std, maximum]
+
+    encoder_speed_abs:
+      statistics: [mean, std, minimum, maximum]
+
+    transmission_ratio:
+      statistics: [median, std]
+
+    belt_tension:
+      statistics: [mean, std, minimum, maximum, median, range, slope]
+
+    vibration_fatigue:
+      statistics: [mean, std, median, maximum, q95]
+
+    vibration_impact:
+      statistics: [mean, std, median, maximum, q95]
+
+    temperature_internal:
+      statistics: [mean, std, slope]
+
+    temperature_external:
+      statistics: [mean, slope]
+
+    temperature_vibration_sensor:
+      statistics: [mean, slope]
+
+    temperature_difference:
+      statistics: [mean, std, slope]
+
+  correlation_pairs:
+
+    - [motor_speed_abs, encoder_speed_abs]
+
+    - [motor_speed_abs, motor_current]
+
+    - [motor_current, belt_tension]
+
+    - [motor_speed_abs, vibration_fatigue]
+
+    - [motor_speed_abs, vibration_impact]
+
+    - [belt_tension, vibration_impact]
+
+    - [vision_detection_count, motor_current]
+
+  audit:
+    figure_window_seconds: 60
+    example_duration_seconds: 600
+
+
+quality:
+  enabled: true
+
+  enforce_row_conservation: true
+  enforce_segment_conservation: true
+  enforce_original_value_preservation: true
+  reject_infinite_features: true
+
+  generate_feature_statistics: true
+  generate_feature_coverage: true
+
+  minimum_core_coverage: 0.80
+
+  required_sensors:
+    - motor_speed_rpm
+    - encoder_rpm
+    - motor_current_a
+
+  sensor_groups:
+    electrical:
+      - motor_voltage_v
+      - motor_current_a
+      - motor_frequency_hz
+
+    mechanical:
+      - motor_speed_rpm
+      - encoder_rpm
+
+    tension:
+      - belt_tension_n
+
+    vibration:
+      - vibration_fatigue_m_s
+      - vibration_impact_m_s2
+
+    thermal:
+      - temperature_internal_c
+      - temperature_external_c
+      - temperature_vibration_sensor_c
+
+    humidity:
+      - humidity_internal_pct
+      - humidity_external_pct
+
+  core_groups:
+    - electrical
+    - mechanical
+    - tension
+    - vibration
+    - thermal
+
+  optional_groups:
+    actuator:
+      enabled: false
+      sensors:
+        - actuator_position_mm
+        - actuator_force_n
+
+  vision:
+    enabled: true
+    availability_column: vision_available
+    detection_count_column: vision_detection_count
+
+  temporal:
+    window_seconds: [10, 30, 60, 300]
+    minimum_coverage_fraction: 0.80
+
+  applicability:
+    enabled: true
+    unknown_policy: report_separately
+    infer_from_missing_values: false
+
+  model_eligibility:
+    require_vision: false
+    require_complete_temporal_window: false
+    required_temporal_window_seconds: 60
+
+  audit:
+    coverage_thresholds: [0.50, 0.70, 0.80, 0.90, 1.00]
+    generate_figures: true
+
+
+integration:
+  enabled: true
+
+  default_mode: causal
+
+  execution_order:
+    - motor
+    - conveyor
+    - tension
+    - vibration
+    - environment
+    - actuator
+    - vision
+    - rolling
+    - quality
+
+  require_all_enabled_modules: true
+
+  validation:
+    enforce_row_conservation: true
+    enforce_segment_conservation: true
+    enforce_original_value_preservation: true
+    enforce_unique_temporal_keys: true
+    enforce_regular_sampling: true
+    enforce_availability_timestamp: true
+    reject_infinite_features: true
+    reject_duplicate_columns: true
+    reject_feature_name_collisions: true
+
+  feature_registry:
+    enabled: true
+
+    include_measured_sensor_candidates: true
+    include_quality_predictors: false
+    include_humidity_predictors: false
+    include_psychrometric_predictors: false
+    include_actuator_predictors: false
+    include_vision_predictors: true
+
+    exclude_offline_reconstructed_predictors: true
+    exclude_constant_features: true
+    exclude_all_missing_features: true
+
+    perform_statistical_feature_selection: false
+    perform_correlation_filtering: false
+
+  output:
+    compression: snappy
+    atomic_write: true
+    overwrite_existing: true
+
+  reporting:
+    generate_feature_registry: true
+    generate_feature_statistics: true
+    generate_module_summary: true
+    generate_segment_summary: true
+    generate_daily_summary: true
+    generate_predictor_manifest: true
+    generate_execution_report: true
+
+  model_preparation:
+    apply_scaling: false
+    fit_reference_models: false
+    generate_failure_labels: false
+    generate_synthetic_observations: false
+    split_dataset: false
+
+model_preparation:
+  apply_scaling: false
+  fit_reference_models: false
+  generate_failure_labels: false

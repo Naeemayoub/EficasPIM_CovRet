@@ -1,0 +1,190 @@
+
+project:
+  name: PIM_CovRet
+
+storage:
+  input_file: data/interim/synchronized/conveyor_synchronized.parquet
+  output_directory: data/processed
+  output_filename: conveyor_preprocessed.parquet
+  report_directory: outputs/reports/preprocessing
+
+preprocessing:
+  timestamp_column: timestamp
+  availability_timestamp_column: data_available_timestamp
+  segment_column: segment_id
+  date_column: acquisition_date
+  sampling_interval_seconds: 1.0
+
+  preserve_original_columns: true
+  preserve_all_rows: true
+  preserve_quality_flags: true
+
+  mode: offline
+
+missing_values:
+  enabled: true
+  method: linear
+  maximum_gap_bins: 2
+
+  internal_gaps_only: true
+  cross_segment_interpolation: false
+  partial_long_gap_interpolation: false
+  interpolate_across_operating_transitions: false
+
+  columns:
+    - motor_speed_rpm
+    - encoder_rpm
+    - motor_voltage_v
+    - motor_current_a
+    - motor_frequency_hz
+
+humidity:
+  enabled: true
+
+  internal_column: humidity_internal_pct
+  external_column: humidity_external_pct
+
+  minimum_valid_pct: 0
+  maximum_valid_pct: 100
+
+  offline_method: daily_median
+  causal_method: past_valid_reference
+
+  minimum_reference_observations: 60
+  maximum_daily_iqr_pct: 2.0
+
+  allow_external_humidity_fallback: false
+  preserve_raw_measurements: true
+
+temperature:
+  enabled: true
+
+  columns:
+    - temperature_internal_c
+    - temperature_external_c
+    - temperature_vibration_sensor_c
+
+  maximum_gap_bins: 2
+  zero_is_suspect: true
+
+tension:
+  enabled: true
+
+  column: belt_tension_n
+  candidate_column: belt_tension_n_valid
+
+  maximum_gap_bins: 2
+
+  near_zero_threshold_n: 0.1
+  elevated_threshold_n: 1.5
+
+  interpolate_acquisition_gaps: true
+  replace_nonpositive_measurements: false
+  preserve_nonpositive_flags: true
+
+  normalization:
+    enabled: false
+    reference_method: calibrated_or_training_reference
+    reference_value_n: null
+
+vibration:
+  columns:
+    - vibration_fatigue_m_s
+    - vibration_impact_m_s2
+
+  interpolate: false
+  smooth: false
+  clip_peaks: false
+
+vision:
+  interpolate: false
+  forward_fill: false
+  preserve_empty_detections: true
+  preserve_unavailable_observations: true
+
+operating_conditions:
+  enabled: true
+
+  timestamp_column: timestamp
+  segment_column: segment_id
+
+  motor_speed_column: motor_speed_rpm_corrected
+  encoder_speed_column: encoder_rpm_corrected
+
+  sampling_interval_seconds: 1.0
+
+  stopped_threshold_rpm: 5.0
+  acceleration_threshold_rpm_s: 10.0
+  deceleration_threshold_rpm_s: -10.0
+
+  startup_duration_seconds: 5.0
+
+  allow_imputed_speed: false
+
+  calculate_angular_velocity: true
+  calculate_angular_acceleration: true
+  identify_product_presence: true
+  preserve_original_operating_state: true
+
+outlier_detection:
+  enabled: true
+
+  method: robust_mad_iqr
+
+  threshold: 3.5
+  minimum_observations: 100
+  speed_band_width_rpm: 100.0
+
+  eligible_regimes:
+    - steady_state
+    - stopped
+
+  sensors:
+
+    motor_current_a_valid:
+      tail: two_sided
+      grouping: speed
+
+    motor_voltage_v_valid:
+      tail: two_sided
+      grouping: speed
+
+    motor_frequency_hz_valid:
+      tail: two_sided
+      grouping: speed
+
+    vibration_fatigue_m_s_valid:
+      tail: upper
+      grouping: speed
+
+    vibration_impact_m_s2_valid:
+      tail: upper
+      grouping: speed
+
+    belt_tension_n_valid:
+      tail: two_sided
+      grouping: tension
+
+    temperature_internal_c_valid:
+      tail: two_sided
+      grouping: regime
+
+    temperature_external_c_valid:
+      tail: two_sided
+      grouping: regime
+
+    temperature_vibration_sensor_c_valid:
+      tail: two_sided
+      grouping: regime
+
+quality:
+  generate_sensor_summary: true
+  generate_daily_summary: true
+  generate_gap_summary: true
+  generate_operating_summary: true
+
+  enforce_row_conservation: true
+  enforce_segment_conservation: true
+  enforce_original_value_preservation: true
+
+  strict: true
